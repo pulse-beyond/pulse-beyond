@@ -86,17 +86,14 @@ export async function buildExport(
     if (linkedItem) {
       const urls: string[] = [];
 
-      if (linkedItem.subjectGroup) {
-        // Find every selected link that shares this subject group, preserving order
-        const groupLinks = issue.links.filter(
-          (l) => l.subjectGroup === linkedItem.subjectGroup
-        );
-        for (const l of groupLinks) {
-          urls.push(l.shortUrl || l.url);
-        }
-      } else {
-        // No group — just the primary link
-        urls.push(linkedItem.shortUrl || linkedItem.url);
+      // A subject's key is its subjectGroup, or the primary link's own id when that
+      // is null: links added later via "Add another URL to this subject" point at the
+      // primary's id while the primary itself keeps subjectGroup = null. Comparing
+      // subjectGroup alone dropped those extra links (Roberto: 3 links, 1 exported).
+      const key = linkedItem.subjectGroup ?? linkedItem.id;
+      const groupLinks = issue.links.filter((l) => (l.subjectGroup ?? l.id) === key);
+      for (const l of groupLinks.length ? groupLinks : [linkedItem]) {
+        urls.push(l.shortUrl || l.url);
       }
 
       sectionLinks.push({ title, urls });
@@ -125,10 +122,9 @@ export async function buildExport(
     .filter((e): e is { title: string; url: string } => !!e.url);
 
   if (sectionLinks.length > 0 || eventLinks.length > 0) {
+    // Same heading style as every other section (👉 → bold heading when copied).
+    lines.push(`👉 Read more about each topic`);
     lines.push("");
-    lines.push(
-      "You can read more about each topic by accessing the links below."
-    );
 
     // Links grouped by section
     for (const group of sectionLinks) {

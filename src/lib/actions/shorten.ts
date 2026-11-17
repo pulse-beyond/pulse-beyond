@@ -8,14 +8,11 @@ import { revalidatePath } from "next/cache";
 export async function shortenAllLinks(issueId: string) {
   // Shorten selected links + secondary links from the same subject groups
   const allLinks = await prisma.linkItem.findMany({ where: { issueId } });
-  const selectedGroupIds = new Set(
-    allLinks
-      .filter((l) => l.selected && l.subjectGroup)
-      .map((l) => l.subjectGroup!)
-  );
-  const links = allLinks.filter(
-    (l) => l.selected || (l.subjectGroup && selectedGroupIds.has(l.subjectGroup))
-  );
+  // Group key = subjectGroup, or the link's own id for a primary with no group
+  // (extra URLs added later point at that id). Same rule as export/generate.
+  const keyOf = (l: { id: string; subjectGroup: string | null }) => l.subjectGroup ?? l.id;
+  const selectedGroupIds = new Set(allLinks.filter((l) => l.selected).map(keyOf));
+  const links = allLinks.filter((l) => l.selected || selectedGroupIds.has(keyOf(l)));
 
   for (const link of links) {
     const shortUrl = await shortenUrl(link.url);
