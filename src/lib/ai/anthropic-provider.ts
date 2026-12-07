@@ -114,6 +114,12 @@ export class AnthropicProvider implements AIProvider {
       messages: [{ role: "user", content: userMessage }],
     };
 
+    // Short calls: Sonnet 5.5 thinks by default and can spend a small budget on
+    // thinking alone, returning no text. "between_tools" is its "thinking off".
+    if (maxTokens < 1024) {
+      body.thinking = { type: "between_tools" };
+    }
+
     // Newer Claude models reject assistant prefill, so JSON is requested in the
     // prompt and extracted by safeParseJSON (tolerates code fences / extra text).
     if (options?.jsonMode) {
