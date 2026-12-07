@@ -22,12 +22,28 @@ function decodeHtmlEntities(str: string): string {
 
 const USER_AGENT = "Mozilla/5.0 (compatible; SnapshotBuilder/1.0)";
 
+// One <meta> tag; a quoted value may contain ">". Each alternative starts with a different
+// character, so this scans in linear time.
+const META_TAG = /<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+const ATTR = /([^\s=/>"']+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))/g;
+
 function metaContent(html: string, attr: "property" | "name", key: string): string | null {
-  // content can come before or after the property/name attribute. Match the closing
-  // quote of the SAME kind: "Micron's $4.5 billion…" must not stop at the apostrophe.
-  const a = new RegExp(`<meta[^>]+${attr}=["']${key}["'][^>]*content=(["'])(.*?)\\1`, "i");
-  const b = new RegExp(`<meta[^>]+content=(["'])(.*?)\\1[^>]*${attr}=["']${key}["']`, "i");
-  return html.match(a)?.[2] || html.match(b)?.[2] || null;
+  // Isolate each tag first, then read its attributes. A single regex that spans the
+  // attributes (the old approach) backtracks badly on big one-line pages: nikkei.com
+  // articles (340 KB on one line) took ~50 s of CPU and hung "Add Links" in production.
+  // Values keep their own quote kind: "Micron's $4.5 billion…" doesn't stop at the apostrophe.
+  for (const tag of html.match(META_TAG) ?? []) {
+    const attrs: Record<string, string> = {};
+    ATTR.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = ATTR.exec(tag))) {
+      attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? "";
+    }
+    if (attrs[attr]?.toLowerCase() === key.toLowerCase() && attrs.content) {
+      return attrs.content;
+    }
+  }
+  return null;
 }
 
 async function fetchHtml(url: string): Promise<string | null> {
