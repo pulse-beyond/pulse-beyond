@@ -143,7 +143,7 @@ async function generateImageOrThrow(
   }
 
   const conceptData = await conceptResponse.json();
-  const prompt = conceptData.content?.[0]?.text?.trim();
+  const prompt = conceptData.content?.find((b: { type: string }) => b.type === "text")?.text?.trim();
   if (!prompt) throw new Error("Claude did not return a prompt.");
 
   console.log("Generated DALL-E prompt:", prompt);

@@ -108,19 +108,20 @@ export class AnthropicProvider implements AIProvider {
     const maxTokens = options?.maxTokens || 4096;
 
     const body: Record<string, unknown> = {
-      model: "claude-sonnet-4-5-20250929",
+      model: "claude-sonnet-5-5",
       max_tokens: maxTokens,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userMessage }],
     };
 
-    // Claude doesn't have a "json mode" toggle like OpenAI,
-    // but we instruct it in the prompt and it reliably returns JSON.
-    // We can add prefill to nudge JSON output.
+    // Newer Claude models reject assistant prefill, so JSON is requested in the
+    // prompt and extracted by safeParseJSON (tolerates code fences / extra text).
     if (options?.jsonMode) {
       body.messages = [
-        { role: "user", content: userMessage },
-        { role: "assistant", content: "{" },
+        {
+          role: "user",
+          content: userMessage + "\n\nRespond with only the JSON object, no other text.",
+        },
       ];
     }
 
@@ -142,15 +143,10 @@ export class AnthropicProvider implements AIProvider {
     }
 
     const data = await response.json();
-    const content = data.content?.[0]?.text;
+    const content = data.content?.find((b: { type: string }) => b.type === "text")?.text;
 
     if (!content) {
       throw new Error("Claude returned empty response");
-    }
-
-    // If we used prefill with "{", prepend it back
-    if (options?.jsonMode) {
-      return "{" + content;
     }
 
     return content;

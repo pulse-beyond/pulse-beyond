@@ -169,7 +169,7 @@ Rules:
   }
 
   const data = await response.json();
-  const postText: string = data.content?.[0]?.text?.trim();
+  const postText: string = data.content?.find((b: { type: string }) => b.type === "text")?.text?.trim();
   if (!postText) throw new Error("Claude did not return a post.");
 
   await prisma.linkedInPostDraft.create({

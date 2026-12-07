@@ -502,7 +502,7 @@ Seja específico, direto e baseado nos dados. Evite generalismos. Use números q
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-5-20250929",
+        model: "claude-sonnet-5-5",
         max_tokens: 2000,
         messages: [{ role: "user", content: prompt }],
       }),
@@ -516,7 +516,7 @@ Seja específico, direto e baseado nos dados. Evite generalismos. Use números q
     }
 
     const data = await response.json();
-    const insights = data.content?.[0]?.text ?? "";
+    const insights = data.content?.find((b: { type: string }) => b.type === "text")?.text ?? "";
 
     await prisma.linkedInSnapshot.update({
       where: { id: snapshotId },
@@ -618,7 +618,7 @@ export async function uploadNewsletterScreenshot(
     }
 
     const data = await response.json();
-    const text: string = data.content?.[0]?.text ?? "";
+    const text: string = data.content?.find((b: { type: string }) => b.type === "text")?.text ?? "";
 
     // Extract JSON from response (may be wrapped in markdown code block)
     const jsonMatch = text.match(/\{[\s\S]*\}/);
